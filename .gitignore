@@ -1,0 +1,4 @@
+.DS_Store
+*.o
+engines/*/engine.bin
+engines/*/.*.o

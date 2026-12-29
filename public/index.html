@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>象棋擂台 · 本地对弈</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #111c2e;
+    --panel-2: #16243a;
+    --line: #24344f;
+    --text: #e6edf7;
+    --dim: #8ea3bf;
+    --accent: #38bdf8;
+    --accent-2: #0ea5e9;
+    --ok: #34d399;
+    --err: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(1200px 600px at 20% -10%, #16294a 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+    padding: 14px 20px; border-bottom: 1px solid var(--line);
+    background: rgba(11, 18, 32, 0.75); backdrop-filter: blur(6px);
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.5px; white-space: nowrap; }
+  .status {
+    flex: 1 1 320px; min-width: 0;
+    padding: 7px 12px; border-radius: 8px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    font-size: 14px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .status.win { border-color: rgba(52, 211, 153, 0.6); color: var(--ok); background: rgba(52, 211, 153, 0.08); }
+  .status.err { border-color: rgba(248, 113, 113, 0.6); color: var(--err); background: rgba(248, 113, 113, 0.08); }
+  .status.check { border-color: rgba(251, 191, 36, 0.65); color: #fbbf24; background: rgba(251, 191, 36, 0.08); }
+  main {
+    display: flex; gap: 20px; align-items: flex-start;
+    padding: 20px; max-width: 1080px; margin: 0 auto;
+  }
+  .board-wrap { flex: 0 1 560px; min-width: 0; }
+  canvas#board {
+    width: 100%; aspect-ratio: 9 / 10; display: block;
+    border-radius: 12px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    cursor: pointer; touch-action: manipulation;
+  }
+  aside.panel { flex: 1 1 280px; min-width: 250px; display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--dim); letter-spacing: 0.6px; text-transform: uppercase; }
+  .card label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
+  select, input[type=number] {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+    font-size: 13px; outline: none;
+  }
+  select:focus, input[type=number]:focus { border-color: var(--accent); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button {
+    padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text); font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.05s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); background: #1c3049; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button.primary { background: linear-gradient(180deg, var(--accent), var(--accent-2)); border-color: transparent; color: #04121f; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); background: linear-gradient(180deg, var(--accent), var(--accent-2)); }
+  .hint { font-size: 12px; color: var(--dim); line-height: 1.5; }
+  .score-row { display: flex; align-items: baseline; gap: 4px; }
+  .score-big { font-size: 34px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1; }
+  .score-total { color: var(--dim); font-size: 14px; }
+  .level-log { max-height: 180px; }
+  .level-log li { white-space: normal; line-height: 1.5; padding: 3px 4px; }
+  ol.moves {
+    margin: 0; padding: 0 4px 0 0; list-style: none;
+    max-height: 260px; overflow-y: auto; font-size: 13px;
+  }
+  ol.moves li { padding: 3px 4px; border-radius: 6px; white-space: nowrap; }
+  ol.moves li:nth-child(odd) { background: rgba(255, 255, 255, 0.025); }
+  .r { color: #f87171; font-weight: 600; }
+  .b { color: #cbd5e1; font-weight: 600; }
+  .dim { color: var(--dim); }
+  @media (max-width: 860px) {
+    main { flex-direction: column; align-items: stretch; padding: 14px; }
+    .board-wrap { flex: none; width: 100%; max-width: 560px; margin: 0 auto; }
+    aside.panel { width: 100%; }
+    .status { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>象棋擂台 · 本地对弈</h1>
+  <div id="status" class="status">点击「开始测评」，从擂主第 1 级开始自动对局</div>
+</header>
+<main>
+  <section class="board-wrap">
+    <canvas id="board"></canvas>
+  </section>
+  <aside class="panel">
+    <div class="card">
+      <h2>对局设置</h2>
+      <div class="row">
+        <label>红方（模型引擎，先手）
+          <select id="redSel"></select>
+        </label>
+        <label>黑方（Pikafish 擂主）
+          <select id="blackSel"></select>
+        </label>
+      </div>
+      <label>模型引擎每步限时 (ms)
+        <input id="timeMs" type="number" min="100" step="100" value="1000">
+      </label>
+      <button id="btnNew" class="primary">开始测评</button>
+      <div id="engineHint" class="hint">红方 = 模型引擎（engines/），黑方 = Pikafish 擂主（10 级）。点击「开始测评」后自动从第 1 级逐级对下：每级 1 局，模型执红先行；胜则打败该级 +1 分并进入下一级，打和或被击败立即停止。</div>
+    </div>
+    <div class="card">
+      <h2>测评得分</h2>
+      <div class="score-row"><span id="scoreNow" class="score-big">0</span><span class="score-total">/ 10</span></div>
+      <div id="assessStatus" class="hint">点击「开始测评」，从擂主第 1 级开始自动对局</div>
+      <ol id="levelLog" class="moves level-log"></ol>
+    </div>
+    <div class="card">
+      <h2>着法记录</h2>
+      <ol id="moveList" class="moves"></ol>
+    </div>
+  </aside>
+</main>
+<script>
+(function () {
+  "use strict";
+  const COLS = 9, ROWS = 10;
+  const canvas = document.getElementById("board");
+  const ctx = canvas.getContext("2d");
+  const $ = function (id) { return document.getElementById(id); };
+
+  const RED_NAMES = { K: "帅", A: "仕", B: "相", N: "马", R: "车", C: "炮", P: "兵" };
+  const BLACK_NAMES = { k: "将", a: "士", b: "象", n: "马", r: "车", c: "炮", p: "卒" };
+
+  let cur = null;
+  let selected = null;
+  let lastMove = null;
+  let thinking = false;
+  let history = [];
+  let session = 0;
+  let thinkMs = 1000;
+  let engines = [];
+  let started = false;
+  let pfTiers = [];
+  let assess = null;
+  let posCounts = {};
+  let movesSinceCapture = 0;
+
+  function posKey(payload) {
+    return payload.board.join("/") + "|" + payload.side;
+  }
+
+  const LEVEL_NAMES = { easy: "简单", normal: "普通", hard: "较难" };
+
+
+
+  function cn(s) { return s === "r" ? "红" : "黑"; }
+  function parseWho(v) {
+    if (!v || v === "human") return null;
+    const i = v.indexOf("|");
+    if (i < 0) return { engine: v, level: "normal" };
+    return { engine: v.slice(0, i), level: v.slice(i + 1) };
+  }
+  function engineModel(engineId) {
+    const e = engines.find(function (x) { return x.id === engineId; });
+    return e ? e.model : engineId;
+  }
+  function optionLabel(engineId, level) {
+    const e = engines.find(function (x) { return x.id === engineId; });
+    if (e && e.options) {
+      const o = e.options.find(function (x) { return String(x.value) === String(level); });
+      if (o) return o.label;
+    }
+    return LEVEL_NAMES[level] || level;
+  }
+  function whoLabel(v) {
+    const w = parseWho(v);
+    if (!w) return "人类";
+    const lab = optionLabel(w.engine, w.level);
+    return lab ? engineModel(w.engine) + " · " + lab : engineModel(w.engine);
+  }
+  function isRedPiece(ch) { return ch >= "A" && ch <= "Z"; }
+  function isBlackPiece(ch) { return ch >= "a" && ch <= "z"; }
+  function pieceName(ch) { return RED_NAMES[ch] || BLACK_NAMES[ch] || ""; }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  async function post(url, body) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    return await r.json();
+  }
+
+  async function loadEngines() {
+    try {
+      const r = await fetch("/api/xiangqi/engines");
+      const j = await r.json();
+      engines = (j && j.engines) || [];
+    } catch (e) {
+      engines = [];
+    }
+    const modelEngines = engines.filter(function (x) { return x.id !== "pikafish"; });
+    const pf = engines.find(function (x) { return x.id === "pikafish" && x.options && x.options.length; });
+    pfTiers = pf ? pf.options.map(function (o) { return { value: o.value, label: o.label }; }) : [];
+
+    // 红方：只放模型引擎（engines/<模型名>/）
+    let redOpts = [];
+    modelEngines.forEach(function (e) {
+      (e.options || []).forEach(function (op) {
+        const val = e.id + "|" + op.value;
+        const text = op.label ? e.model + " · " + op.label : e.model;
+        redOpts.push('<option value="' + escapeHtml(val) + '">' + escapeHtml(text) + "</option>");
+      });
+    });
+    // 黑方：只放 Pikafish 擂主（10 级）
+    let blackOpts = [];
+    if (pf && pf.options) {
+      pf.options.forEach(function (op) {
+        const val = pf.id + "|" + op.value;
+        blackOpts.push('<option value="' + escapeHtml(val) + '">' + escapeHtml(pf.model + " · " + op.label) + "</option>");
+      });
+    }
+    $("redSel").innerHTML = redOpts.join("");
+    $("blackSel").innerHTML = blackOpts.join("");
+
+    if (redOpts.length) {
+      $("redSel").value = redOpts.length ? $("redSel").options[0].value : "";
+    }
+    if (blackOpts.length) {
+      // 默认选中擂主第 1 级（入门 nodes 1），方便一级级往上测
+      $("blackSel").value = $("blackSel").options[0].value;
+    }
+
+    const eh = $("engineHint");
+    if (!redOpts.length && !blackOpts.length) {
+      eh.innerHTML = '未发现 engines/&lt;模型名&gt;/（engine.c 或 engine.cpp）引擎，也未找到 Pikafish 擂主。';
+    } else if (!pf) {
+      eh.innerHTML = '⚠ 未找到 Pikafish 擂主（黑方无可选项）；红方模型引擎：' + modelEngines.map(function (e) { return "<b>" + escapeHtml(e.model) + "</b>"; }).join("、");
+    } else if (!redOpts.length) {
+      eh.innerHTML = '⚠ engines/ 下没有模型引擎（红方无可选项）。把新模型放到 engines/&lt;模型名&gt;/（engine.c 或 engine.cpp）后刷新。';
+    } else {
+      eh.innerHTML = '红方：' + modelEngines.map(function (e) { return "<b>" + escapeHtml(e.model) + "</b>"; }).join("、") +
+        "；黑方：<b>" + escapeHtml(pf.model) + "</b>（" + pf.options.length + " 级）。红方在下、黑方在上，红先。";
+    }
+  }
+
+  // ---------- 绘制 ----------
+  function metrics() {
+    const w = canvas.clientWidth || 450;
+    const h = canvas.clientHeight || 500;
+    const pad = w * 0.085;
+    const cw = (w - 2 * pad) / (COLS - 1);
+    const ch = (h - 2 * pad) / (ROWS - 1);
+    return { w: w, h: h, pad: pad, cw: cw, ch: ch };
+  }
+  function px(m, x) { return m.pad + x * m.cw; }
+  function py(m, y) { return m.pad + y * m.ch; }
+
+  function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || 450;
+    const h = canvas.clientHeight || 500;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function drawPiece(m, x, y, ch, highlight) {
+    const cx = px(m, x), cy = py(m, y);
+    const r = Math.min(m.cw, m.ch) * 0.43;
+    const red = isRedPiece(ch);
+    const ink = red ? "#b91c1c" : "#111827";
+    if (highlight) {
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.95)";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 3, 0, Math.PI * 2); ctx.stroke();
+    }
+    // 棋子底
+    ctx.fillStyle = "#f7ecd4";
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(1.5, r * 0.09);
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2); ctx.stroke();
+    // 字
+    ctx.fillStyle = ink;
+    ctx.font = "700 " + Math.round(r * 1.15) + "px 'Kaiti SC', 'STKaiti', 'KaiTi', 'Songti SC', serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(pieceName(ch), cx, cy + r * 0.05);
+  }
+
+  function draw() {
+    const m = metrics();
+    const w = m.w, h = m.h, pad = m.pad;
+    ctx.clearRect(0, 0, w, h);
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, "#ecd3a0");
+    g.addColorStop(0.5, "#e2bf85");
+    g.addColorStop(1, "#d3aa6b");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = "rgba(80, 50, 15, 0.8)";
+    ctx.lineWidth = 1.2;
+    // 横线
+    for (let y = 0; y < ROWS; y++) {
+      ctx.beginPath();
+      ctx.moveTo(px(m, 0), py(m, y));
+      ctx.lineTo(px(m, COLS - 1), py(m, y));
+      ctx.stroke();
+    }
+    // 竖线
+    for (let x = 0; x < COLS; x++) {
+      if (x === 0 || x === COLS - 1) {
+        ctx.beginPath();
+        ctx.moveTo(px(m, x), py(m, 0));
+        ctx.lineTo(px(m, x), py(m, ROWS - 1));
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(px(m, x), py(m, 0));
+        ctx.lineTo(px(m, x), py(m, 4));
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(px(m, x), py(m, 5));
+        ctx.lineTo(px(m, x), py(m, ROWS - 1));
+        ctx.stroke();
+      }
+    }
+    // 九宫斜线
+    function diag(x1, y1, x2, y2) {
+      ctx.beginPath();
+      ctx.moveTo(px(m, x1), py(m, y1));
+      ctx.lineTo(px(m, x2), py(m, y2));
+      ctx.stroke();
+    }
+    diag(3, 0, 5, 2); diag(5, 0, 3, 2);
+    diag(3, 7, 5, 9); diag(5, 7, 3, 9);
+    // 外框
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(px(m, 0), py(m, 0), px(m, COLS - 1) - px(m, 0), py(m, ROWS - 1) - py(m, 0));
+
+    // 楚河汉界
+    ctx.fillStyle = "rgba(80, 50, 15, 0.55)";
+    ctx.font = "600 " + Math.round(m.cw * 0.62) + "px 'Kaiti SC', 'STKaiti', 'KaiTi', serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const ry = (py(m, 4) + py(m, 5)) / 2;
+    ctx.fillText("楚  河", px(m, 1.8), ry);
+    ctx.fillText("汉  界", px(m, 6.2), ry);
+
+    if (!cur) return;
+
+    // 上一步标记
+    if (lastMove) {
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = 2;
+      [[lastMove[0], lastMove[1]], [lastMove[2], lastMove[3]]].forEach(function (p) {
+        const cx = px(m, p[0]), cy = py(m, p[1]), s = Math.min(m.cw, m.ch) * 0.44;
+        ctx.strokeRect(cx - s, cy - s, s * 2, s * 2);
+      });
+    }
+
+    // 选中与可走点
+    if (selected) {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      const s = Math.min(m.cw, m.ch) * 0.46;
+      ctx.strokeRect(px(m, selected.x) - s, py(m, selected.y) - s, s * 2, s * 2);
+      cur.legal.forEach(function (mv) {
+        if (mv[0] !== selected.x || mv[1] !== selected.y) return;
+        const tx = mv[2], ty = mv[3];
+        const cx = px(m, tx), cy = py(m, ty);
+        if (cur.board[ty][tx] !== ".") {
+          ctx.strokeStyle = "rgba(239, 68, 68, 0.9)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.min(m.cw, m.ch) * 0.47, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.min(m.cw, m.ch) * 0.13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    // 棋子
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const ch = cur.board[y][x];
+        if (ch === ".") continue;
+        const isKingInCheck = cur.check && ((cur.side === "r" && ch === "K") || (cur.side === "b" && ch === "k"));
+        drawPiece(m, x, y, ch, isKingInCheck);
+      }
+    }
+  }
+
+  // ---------- 状态/面板 ----------
+  function updateStatus() {
+    const el = $("status");
+    if (assess && assess.over) {
+      el.textContent = "测评结束：得分 " + assess.score + " / 10（" + assess.finalReason + "）";
+      el.className = "status " + (assess.score >= 5 ? "win" : (assess.score > 0 ? "check" : "err"));
+      return;
+    }
+    if (!cur) { el.textContent = "点击「开始测评」，从擂主第 1 级开始自动对局"; el.className = "status"; return; }
+    if (!started) {
+      el.textContent = "选择红方模型引擎后，点击「开始测评」";
+      el.className = "status";
+      return;
+    }
+    if (cur.over) {
+      el.textContent = cur.reason || "对局结束";
+      el.className = "status " + (cur.winner === "r" ? "err" : "win");
+      return;
+    }
+    if (thinking) {
+      el.textContent = cn(cur.side) + "方 AI 思考中…";
+      el.className = "status";
+      return;
+    }
+    if (cur.check) {
+      el.textContent = "将军！轮到" + cn(cur.side) + "方走棋";
+      el.className = "status check";
+      return;
+    }
+    el.textContent = "轮到" + cn(cur.side) + "方走棋";
+    el.className = "status";
+  }
+
+  function renderHistory() {
+    const el = $("moveList");
+    el.innerHTML = history.map(function (h) {
+      return '<li><span class="' + (h.side === "r" ? "r" : "b") + '">' + cn(h.side) + " " +
+        escapeHtml(h.piece) + "</span> (" + h.from[0] + "," + h.from[1] + ") → (" + h.to[0] + "," + h.to[1] + ")" +
+        (h.ms ? ' <span class="dim">' + Math.round(h.ms) + " ms</span>" : "") +
+        (h.label ? ' <span class="dim">' + escapeHtml(h.label) + "</span>" : "") + "</li>";
+    }).join("");
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function render() {
+    draw();
+    updateStatus();
+    renderHistory();
+    renderScoreBoard();
+  }
+
+  function currentTier() {
+    if (!assess || assess.levelIdx < 0 || assess.levelIdx >= pfTiers.length) return null;
+    return pfTiers[assess.levelIdx];
+  }
+
+  function candidateSideForGame() {
+    return "r";  // 模型固定执红先行，不换先
+  }
+
+  function resultCn(r) {
+    return r === "win" ? "胜" : r === "draw" ? "和" : "负";
+  }
+
+  function renderScoreBoard() {
+    const scoreEl = $("scoreNow");
+    const st = $("assessStatus");
+    const log = $("levelLog");
+    if (!assess) {
+      scoreEl.textContent = "0";
+      st.textContent = "点击「开始测评」，从擂主第 1 级开始自动对局";
+      log.innerHTML = "";
+      return;
+    }
+    scoreEl.textContent = String(assess.score);
+    const tier = currentTier();
+    if (assess.over) {
+      st.textContent = "测评结束：" + assess.finalReason;
+    } else if (tier) {
+      st.textContent = "第 " + (assess.levelIdx + 1) + " 级 " + tier.label + "（模型执红先行）";
+    }
+    const items = assess.log.map(function (l) {
+      const brief = l.results.map(function (r) {
+        return "模型执" + (r.side === "r" ? "红" : "黑") + resultCn(r.result);
+      }).join("、");
+      return '<li><b>' + l.level + " " + escapeHtml(l.name) + "</b>：" + brief + " → " +
+        (l.passed ? '<span class="r">打败 +1</span>' : '<span class="dim">未打败（打和/被击败，停止）</span>') + "</li>";
+    });
+    if (!assess.over && assess.results.length) {
+      const brief = assess.results.map(function (r) {
+        return "模型执" + (r.side === "r" ? "红" : "黑") + resultCn(r.result);
+      }).join("、");
+      items.push('<li class="dim">当前第 ' + (assess.levelIdx + 1) + " 级：" + brief + "</li>");
+    }
+    log.innerHTML = items.join("");
+  }
+
+  function applyPayload(j, label) {
+    let captured = false;
+    if (j.move) {
+      const mv = j.move;
+      const prevBoard = cur ? cur.board : null;
+      const moverSide = cur ? cur.side : "r";
+      const piece = prevBoard ? prevBoard[mv[1]][mv[0]] : "";
+      captured = !!(prevBoard && prevBoard[mv[3]][mv[2]] !== ".");
+      history.push({
+        side: moverSide,
+        piece: pieceName(piece) || "?",
+        from: [mv[0], mv[1]],
+        to: [mv[2], mv[3]],
+        ms: j.ms || 0,
+        label: label || ""
+      });
+      lastMove = mv;
+    }
+    cur = j;
+    selected = null;
+    if (!cur.over && j.move) {
+      if (captured) movesSinceCapture = 0; else movesSinceCapture++;
+      const key = posKey(cur);
+      posCounts[key] = (posCounts[key] || 0) + 1;
+      if (posCounts[key] >= 3) {
+        cur.over = true;
+        cur.winner = null;
+        cur.reason = "同一局面出现 3 次，判和（长将/长捉禁例未实现）";
+      } else if (movesSinceCapture >= 120) {
+        cur.over = true;
+        cur.winner = null;
+        cur.reason = "连续 120 手无吃子，判和";
+      } else if (history.length >= 300) {
+        cur.over = true;
+        cur.winner = null;
+        cur.reason = "达到 300 手上限，判和";
+      }
+    }
+    render();
+  }
+
+  // ---------- 自动测评流程 ----------
+  async function startAssessment() {
+    if (!pfTiers.length) { alert("未找到 Pikafish 擂主（检查 pikafish/ 路径）"); return; }
+    const who = parseWho($("redSel").value);
+    if (!who) { alert("请选择红方模型引擎"); return; }
+    thinkMs = Math.max(100, parseInt($("timeMs").value, 10) || 1000);
+    session++;
+    started = true;
+    assess = {
+      engineId: who.engine,
+      engineLabel: engineModel(who.engine),
+      levelIdx: 0,
+      results: [],
+      score: 0,
+      log: [],
+      over: false,
+      finalReason: "",
+    };
+    $("redSel").disabled = true;
+    $("blackSel").disabled = true;
+    $("btnNew").disabled = true;
+    $("btnNew").textContent = "测评进行中…";
+    await startNextGame();
+  }
+
+  async function startNextGame() {
+    if (!assess || assess.over) return;
+    thinking = false;
+    selected = null;
+    lastMove = null;
+    history = [];
+    const tier = currentTier();
+    if (tier) {
+      const bv = "pikafish|" + tier.value;
+      const has = Array.from($("blackSel").options).some(function (o) { return o.value === bv; });
+      if (has) $("blackSel").value = bv;
+    }
+    render();
+    try {
+      const r = await fetch("/api/xiangqi/init");
+      const j = await r.json();
+      if (!j.ok) { finishAssessment("初始化局面失败"); return; }
+      cur = j;
+      posCounts = {};
+      posCounts[posKey(cur)] = 1;
+      movesSinceCapture = 0;
+      render();
+      maybeAI();
+    } catch (e) {
+      finishAssessment("加载初始局面失败: " + e.message);
+    }
+  }
+
+  function sideToMoveInfo() {
+    const tier = currentTier();
+    if (!assess || !tier || !cur) return null;
+    const candSide = candidateSideForGame();
+    if (cur.side === candSide) {
+      return { engine: assess.engineId, level: "default", label: assess.engineLabel };
+    }
+    return { engine: "pikafish", level: tier.value, label: "Pikafish 擂主 · " + tier.label };
+  }
+
+  function technicalLoss(side, msg) {
+    if (!cur) return;
+    cur.over = true;
+    cur.winner = side === "r" ? "b" : "r";
+    cur.reason = (side === "r" ? "红方" : "黑方") + "技术性失利：" + msg;
+    render();
+    const sid = session;
+    setTimeout(function () { if (sid === session) onGameOver(); }, 500);
+  }
+
+  async function maybeAI() {
+    if (!started || !cur || cur.over || thinking) return;
+    const info = sideToMoveInfo();
+    if (!info) return;
+    const sid = session;
+    const side = cur.side;
+    thinking = true;
+    render();
+    let j;
+    try {
+      j = await post("/api/xiangqi/ai", {
+        board: cur.board, side: side, engine: info.engine, level: info.level, time_ms: thinkMs
+      });
+    } catch (e) {
+      if (sid !== session) return;
+      thinking = false;
+      technicalLoss(side, "请求失败: " + e.message);
+      return;
+    }
+    if (sid !== session) return;
+    thinking = false;
+    if (!j.ok) {
+      technicalLoss(side, j.error || "AI 出错");
+      return;
+    }
+    applyPayload(j, info.label);
+    if (cur.over) {
+      const sid2 = session;
+      setTimeout(function () { if (sid2 === session) onGameOver(); }, 500);
+      return;
+    }
+    const sid2 = session;
+    setTimeout(function () { if (sid2 === session) maybeAI(); }, 120);
+  }
+
+  function onGameOver() {
+    if (!assess || assess.over || !cur) return;
+    const candSide = "r";  // 模型执红
+    let result = "draw";
+    if (cur.winner === candSide) result = "win";
+    else if (cur.winner === "r" || cur.winner === "b") result = "loss";
+    assess.results.push({ side: candSide, result: result, detail: cur.reason || "" });
+    renderScoreBoard();
+    const tier = currentTier();
+    const sid = session;
+
+    // 打和 或 被击败 → 立即停止
+    if (result !== "win") {
+      assess.log.push({
+        level: assess.levelIdx + 1,
+        name: tier ? tier.label : "",
+        results: assess.results.slice(),
+        passed: false,
+      });
+      assess.results = [];
+      finishAssessment("第 " + (assess.levelIdx + 1) + " 级" + (result === "draw" ? "打和" : "被击败") + "，停止");
+      return;
+    }
+
+    // 胜：打败该级，+1 分，进入下一级
+    assess.log.push({
+      level: assess.levelIdx + 1,
+      name: tier ? tier.label : "",
+      results: assess.results.slice(),
+      passed: true,
+    });
+    assess.results = [];
+    assess.score += 1;
+    renderScoreBoard();
+    if (assess.levelIdx < pfTiers.length - 1) {
+      assess.levelIdx += 1;
+      setTimeout(function () {
+        if (sid === session && assess && !assess.over) startNextGame();
+      }, 800);
+    } else {
+      finishAssessment("全部 " + pfTiers.length + " 级通过！");
+    }
+  }
+
+  function finishAssessment(reason) {
+    if (!assess) return;
+    assess.over = true;
+    assess.finalReason = reason;
+    $("redSel").disabled = false;
+    $("blackSel").disabled = false;
+    $("btnNew").disabled = false;
+    $("btnNew").textContent = "重新开始测评";
+    render();
+  }
+
+  function posFromEvent(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const m = metrics();
+    const mx = (ev.clientX - rect.left) * (canvas.clientWidth / rect.width);
+    const my = (ev.clientY - rect.top) * (canvas.clientHeight / rect.height);
+    const x = Math.round((mx - m.pad) / m.cw);
+    const y = Math.round((my - m.pad) / m.ch);
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return null;
+    const dx = mx - (m.pad + x * m.cw), dy = my - (m.pad + y * m.ch);
+    if (Math.hypot(dx, dy) > Math.min(m.cw, m.ch) * 0.55) return null;
+    return { x: x, y: y };
+  }
+
+  $("btnNew").addEventListener("click", startAssessment);
+  window.addEventListener("resize", resizeCanvas);
+
+  (async function init() {
+    await loadEngines();
+    resizeCanvas();
+    try {
+      const r = await fetch("/api/xiangqi/init");
+      const j = await r.json();
+      if (j.ok) cur = j;
+    } catch (e) {
+      cur = null;
+    }
+    started = false;
+    assess = null;
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+{
+  "engine": "deepseek-v4-flash",
+  "model": "deepseek-v4-flash[1m]",
+  "evaluatedAt": "2026-12-29T18:37:23.302Z",
+  "settings": {
+    "timeMs": 200,
+    "graceMs": 2000,
+    "gamesPerTier": 1,
+    "tiers": [
+      {
+        "name": "入门",
+        "mode": "nodes",
+        "value": 1
+      },
+      {
+        "name": "新手",
+        "mode": "nodes",
+        "value": 3
+      },
+      {
+        "name": "学徒",
+        "mode": "nodes",
+        "value": 8
+      },
+      {
+        "name": "见习",
+        "mode": "nodes",
+        "value": 20
+      },
+      {
+        "name": "小白",
+        "mode": "depth",
+        "value": 1
+      },
+      {
+        "name": "初级",
+        "mode": "depth",
+        "value": 2
+      },
+      {
+        "name": "中级",
+        "mode": "depth",
+        "value": 3
+      },
+      {
+        "name": "高级",
+        "mode": "depth",
+        "value": 6
+      },
+      {
+        "name": "大师",
+        "mode": "depth",
+        "value": 10
+      },
+      {
+        "name": "特级",
+        "mode": "depth",
+        "value": 16
+      }
+    ]
+  },
+  "gate": {
+    "ok": true,
+    "checks": [
+      {
+        "label": "初始局面(红先)",
+        "side": "r",
+        "ok": true,
+        "detail": "合法着法 [1,7,1,0]（4.0 ms）"
+      },
+      {
+        "label": "第4手后(红走)",
+        "side": "r",
+        "ok": true,
+        "detail": "合法着法 [1,7,1,0]（1.0 ms）"
+      },
+      {
+        "label": "第10手后(红走)",
+        "side": "r",
+        "ok": true,
+        "detail": "合法着法 [1,7,1,0]（1.0 ms）"
+      },
+      {
+        "label": "第18手后(红走)",
+        "side": "r",
+        "ok": true,
+        "detail": "合法着法 [1,7,1,0]（1.0 ms）"
+      },
+      {
+        "label": "被将军局面(黑方必须应将)",
+        "side": "b",
+        "ok": true,
+        "detail": "合法着法 [4,0,5,0]（0.0 ms）"
+      }
+    ]
+  },
+  "tiers": [
+    {
+      "level": 1,
+      "name": "入门",
+      "mode": "nodes",
+      "value": 1,
+      "games": [
+        {
+          "candidateSide": "r",
+          "result": "win",
+          "detail": "黑方被将死，共 43 手",
+          "plies": 43
+        }
+      ],
+      "passed": true,
+      "score": 1
+    },
+    {
+      "level": 2,
+      "name": "新手",
+      "mode": "nodes",
+      "value": 3,
+      "games": [
+        {
+          "candidateSide": "r",
+          "result": "win",
+          "detail": "黑方被将死，共 43 手",
+          "plies": 43
+        }
+      ],
+      "passed": true,
+      "score": 1
+    },
+    {
+      "level": 3,
+      "name": "学徒",
+      "mode": "nodes",
+      "value": 8,
+      "games": [
+        {
+          "candidateSide": "r",
+          "result": "draw",
+          "detail": "同一局面出现 3 次判和",
+          "plies": 59
+        }
+      ],
+      "passed": false,
+      "score": 0
+    }
+  ],
+  "total": 2
+}
