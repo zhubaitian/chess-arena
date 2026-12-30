@@ -695,10 +695,15 @@ static uint32_t killers[MAX_PLY][2];
 static int32_t history_tbl[2][N_SQ][N_SQ];
 static uint32_t counter_move[15][N_SQ];
 
-/* 计时与搜索控制 */
+/* 计时与搜索控制
+ * 为保证不同 CPU 的机器在相同 time_ms 下走出相同的着法，搜索按固定节点预算停止，
+ * 而不是按墙钟时间截断；time_ms 仅通过 NODES_PER_MS 换算成节点数。
+ * 墙钟时间只作为极慢机器上的兜底（避免触发外层 2000ms 超时）。 */
+#define HELIUM_NODES_PER_MS 450
+#define HELIUM_SAFETY_MS 1800
 static int64_t start_time_us = 0;
 static int64_t hard_limit_us = 0;
-static int64_t soft_limit_us = 0;
+static uint64_t node_limit = 0;
 static uint64_t nodes = 0;
 static int search_abort = 0;
 static int root_side_g = 0;
@@ -1941,8 +1946,12 @@ static int tt_probe(uint64_t key, int depth, int alpha, int beta, int ply,
 
 static int should_stop(void) {
     if (search_abort) return 1;
-    if (check_time_enabled && (nodes & 1023ULL) == 0ULL) {
-        if (now_us() - start_time_us >= hard_limit_us) {
+    if (check_time_enabled) {
+        if (nodes >= node_limit) {
+            search_abort = 1;
+            return 1;
+        }
+        if ((nodes & 4095ULL) == 0ULL && now_us() - start_time_us >= hard_limit_us) {
             search_abort = 1;
             return 1;
         }
@@ -2420,19 +2429,11 @@ int choose_move(const char board[10][9], char side, int time_ms, int out[4]) {
         else contempt_g = 0;
     }
 
-    /* 时间预算：严格控制在 time_ms 的 70% 以内，预留充足安全冗余 */
+    /* 节点预算：time_ms * 450 节点（本机 i5 约 50~80 万节点/秒，单步约 0.5~0.9 秒），跨机器结果可复现 */
     start_time_us = now_us();
-    if (time_ms <= 20) {
-        hard_limit_us = 5000;
-        soft_limit_us = 3000;
-    } else if (time_ms <= 80) {
-        hard_limit_us = (int64_t)(time_ms * 70 / 100) * 1000LL;
-        if (hard_limit_us < 5000) hard_limit_us = 5000;
-        soft_limit_us = (int64_t)(time_ms * 42 / 100) * 1000LL;
-    } else {
-        hard_limit_us = (int64_t)(time_ms * 70 / 100) * 1000LL;
-        soft_limit_us = (int64_t)(time_ms * 40 / 100) * 1000LL;
-    }
+    if (time_ms < 1) time_ms = 1;
+    node_limit = (uint64_t)time_ms * (uint64_t)HELIUM_NODES_PER_MS;
+    hard_limit_us = ((int64_t)time_ms + HELIUM_SAFETY_MS) * 1000LL;
 
     nodes = 0;
     search_abort = 0;
@@ -2482,10 +2483,8 @@ int choose_move(const char board[10][9], char side, int time_ms, int out[4]) {
             break;
         }
         {
-            int64_t elapsed = now_us() - start_time_us;
-            int64_t soft = (stable_iters >= 2) ? soft_limit_us : (soft_limit_us * 5 / 4);
-            if (soft > hard_limit_us * 85 / 100) soft = hard_limit_us * 85 / 100;
-            if (elapsed >= soft) break;
+            uint64_t soft = (stable_iters >= 2) ? (node_limit * 4 / 7) : (node_limit * 5 / 7);
+            if (nodes >= soft) break;
         }
     }
 

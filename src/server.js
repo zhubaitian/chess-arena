@@ -98,6 +98,22 @@ function getEngineProc(engineId) {
   return proc;
 }
 
+// 每次测评开始前清空模型引擎进程（置换表等状态）并重置 Pikafish，保证重复测评起跑状态一致
+async function resetEngines() {
+  for (const [, proc] of engineProcs) {
+    try { proc.close(); } catch (e) { /* ignore */ }
+  }
+  engineProcs.clear();
+  if (pf) {
+    try {
+      await withPikafish((p) => p.newGame());
+    } catch (e) {
+      try { pf.close(); } catch (e2) { /* ignore */ }
+      pf = null;
+    }
+  }
+}
+
 // ---------- 局面校验 / payload ----------
 function validateBoard(board) {
   if (!Array.isArray(board) || board.length !== rules.ROWS) throw new Error('棋盘必须是 10 行');
@@ -263,6 +279,11 @@ function createServer() {
       }
       if (req.method === 'GET' && p === '/api/xiangqi/engines') {
         sendJson(res, 200, { ok: true, engines: listEngines() });
+        return;
+      }
+      if (req.method === 'POST' && p === '/api/xiangqi/reset') {
+        await resetEngines();
+        sendJson(res, 200, { ok: true });
         return;
       }
       if (req.method === 'POST' && (p === '/api/xiangqi/move' || p === '/api/xiangqi/ai')) {
