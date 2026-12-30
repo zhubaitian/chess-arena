@@ -2,6 +2,9 @@
 *.o
 engines/*/engine.bin
 engines/*/.*.o
-# 只同步 deepseek 引擎，其他引擎目录不同步到远端
+# 新增的引擎目录默认不同步到远端，只保留以下原有引擎
 engines/*
+!engines/_template_c/
 !engines/deepseek-v4-flash/
+!engines/doubao/
+!engines/gemini_helium_extra_high/
