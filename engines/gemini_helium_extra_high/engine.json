@@ -1,5 +1,0 @@
-{
-  "model": "Gemini (Helium, XHigh)",
-  "author": "",
-  "description": "采用带子表与增量Zobrist哈希的迭代加深PVS/Alpha-Beta搜索（含16MB置换表、渴望窗口、空步裁剪、LMR、反向裁剪、Razoring、静态交换评估SEE、静态搜索与杀手/历史/反着启发），结合分阶段子力与位置PST、车马炮机动性、当头/空头炮及王安全评估。"
-}

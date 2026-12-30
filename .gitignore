@@ -2,3 +2,6 @@
 *.o
 engines/*/engine.bin
 engines/*/.*.o
+# 只同步 deepseek 引擎，其他引擎目录不同步到远端
+engines/*
+!engines/deepseek-v4-flash/
