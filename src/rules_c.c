@@ -3,9 +3,16 @@
  * 规则：马蹩腿、象塞眼不过河、炮隔子吃、兵/卒过河横走、士象将不出九宫、将帅不能照面。
  */
 #include "rules_c.h"
+
+/* 弱符号：引擎若自带同名规则实现（如按 PROMPT.md 单文件生成），以引擎的强定义为准 */
+#if defined(__GNUC__) || defined(__clang__)
+#define XQ_WEAK __attribute__((weak))
+#else
+#define XQ_WEAK
+#endif
 #include <string.h>
 
-int xq_value(char ch) {
+XQ_WEAK int xq_value(char ch) {
     switch (ch >= 'a' && ch <= 'z' ? (char)(ch - 'a' + 'A') : ch) {
         case 'K': return 20000;
         case 'R': return 900;
@@ -18,11 +25,11 @@ int xq_value(char ch) {
     }
 }
 
-int xq_is_red(char ch) {
+XQ_WEAK int xq_is_red(char ch) {
     return ch >= 'A' && ch <= 'Z';
 }
 
-void xq_initial(char board[XQ_ROWS][XQ_COLS]) {
+XQ_WEAK void xq_initial(char board[XQ_ROWS][XQ_COLS]) {
     static const char *init[XQ_ROWS] = {
         "rnbakabnr",
         ".........",
@@ -41,7 +48,7 @@ void xq_initial(char board[XQ_ROWS][XQ_COLS]) {
             board[y][x] = init[y][x];
 }
 
-void xq_apply(const char src[XQ_ROWS][XQ_COLS], char dst[XQ_ROWS][XQ_COLS],
+XQ_WEAK void xq_apply(const char src[XQ_ROWS][XQ_COLS], char dst[XQ_ROWS][XQ_COLS],
               int fx, int fy, int tx, int ty) {
     int y;
     for (y = 0; y < XQ_ROWS; y++) memcpy(dst[y], src[y], XQ_COLS);
@@ -49,7 +56,7 @@ void xq_apply(const char src[XQ_ROWS][XQ_COLS], char dst[XQ_ROWS][XQ_COLS],
     dst[fy][fx] = '.';
 }
 
-int xq_count_pieces(const char board[XQ_ROWS][XQ_COLS]) {
+XQ_WEAK int xq_count_pieces(const char board[XQ_ROWS][XQ_COLS]) {
     int y, x, n = 0;
     for (y = 0; y < XQ_ROWS; y++)
         for (x = 0; x < XQ_COLS; x++)
@@ -181,7 +188,7 @@ static int gen_piece_moves(const char b[XQ_ROWS][XQ_COLS], int x, int y, int *ox
     return n;
 }
 
-int xq_piece_moves(const char board[XQ_ROWS][XQ_COLS], int x, int y, int *out_xy, int max_moves) {
+XQ_WEAK int xq_piece_moves(const char board[XQ_ROWS][XQ_COLS], int x, int y, int *out_xy, int max_moves) {
     int ox[XQ_COLS * XQ_ROWS], oy[XQ_COLS * XQ_ROWS];
     int n = gen_piece_moves(board, x, y, ox, oy, XQ_COLS * XQ_ROWS);
     int i, m = n < max_moves ? n : max_moves;
@@ -279,14 +286,14 @@ static int find_king(const char b[XQ_ROWS][XQ_COLS], int red, int *kx, int *ky) 
     return 0;
 }
 
-int xq_in_check(const char board[XQ_ROWS][XQ_COLS], char side) {
+XQ_WEAK int xq_in_check(const char board[XQ_ROWS][XQ_COLS], char side) {
     int red = side == 'r';
     int kx = 0, ky = 0;
     if (!find_king(board, red, &kx, &ky)) return 1;
     return square_attacked(board, kx, ky, !red);
 }
 
-int xq_legal_moves(const char board[XQ_ROWS][XQ_COLS], char side, XqMove *out, int max_moves) {
+XQ_WEAK int xq_legal_moves(const char board[XQ_ROWS][XQ_COLS], char side, XqMove *out, int max_moves) {
     int red = side == 'r';
     int y, x, i, n = 0;
     for (y = 0; y < XQ_ROWS; y++) {
