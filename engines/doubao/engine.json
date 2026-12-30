@@ -1,5 +1,0 @@
-{
-  "model": "Doubao",
-  "author": "",
-  "description": "采用 Alpha-Beta 迭代加深、吃子延伸、子力与位置评估、杀手着法和历史启发，并按时间预算提前停止。"
-}
