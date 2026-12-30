@@ -25,7 +25,7 @@
 - `int xq_piece_moves(const char board[10][9], int x, int y, int *out_xy, int max_moves)`：单子伪合法着法。
 - `int xq_value(char ch)`：子力价值（K 20000, R 900, N 400, C 450, A 200, B 200, P 100，大小写同值）；`int xq_count_pieces(board)`；`void xq_initial(board)`；宏 `XQ_COLS/XQ_ROWS/XQ_MATE/XQ_INF`。
 
-也可自行实现规则，只要编译通过即可。
+生成着法请直接调用 `xq_legal_moves`，不要自己重写规则。项目会自动用真实规则库编译和校验；**不要**在本地搭建 mock 规则库、做交叉验证、批量对弈或长时间自测（既慢又无必要），直接输出最终代码即可。
 
 ## 三、规则与评测要点
 
