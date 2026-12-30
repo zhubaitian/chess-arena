@@ -178,6 +178,16 @@
   }
   .level-log li { white-space: normal; line-height: 1.45; }
   .level-log b { color: var(--text); font-weight: 600; }
+  .error-box {
+    display: none;
+    padding: 9px 11px; border-radius: 8px;
+    border: 1px solid rgba(240, 122, 107, 0.55);
+    background: rgba(240, 122, 107, 0.10);
+    color: #ffd9d2; font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 150px; overflow-y: auto;
+  }
+  .error-box.show { display: block; }
 
   /* 着法记录 */
   .moves-card { flex: 1 1 auto; min-height: 0; gap: 8px; }
@@ -260,6 +270,7 @@
         </div>
         <div class="score-box"><span id="scoreNow" class="score-big">0</span><span class="score-total">/ 10</span></div>
       </div>
+      <div id="errorBox" class="error-box"></div>
       <div class="ladder" id="ladder"></div>
       <ol id="levelLog" class="level-log"></ol>
     </div>
@@ -314,6 +325,7 @@
   let started = false;
   let pfTiers = [];
   let assess = null;
+  let lastError = "";
   let posCounts = {};
   let movesSinceCapture = 0;
 
@@ -789,6 +801,14 @@
     const scoreEl = $("scoreNow");
     const ladder = $("ladder");
     const log = $("levelLog");
+    const eb = $("errorBox");
+    if (lastError) {
+      eb.textContent = "引擎错误：" + lastError;
+      eb.classList.add("show");
+    } else {
+      eb.textContent = "";
+      eb.classList.remove("show");
+    }
     scoreEl.textContent = String(assess ? assess.score : 0);
 
     const states = {};
@@ -817,8 +837,9 @@
 
     log.innerHTML = assess ? assess.log.map(function (l) {
       const brief = l.results.map(function (r) { return resultCn(r.result); }).join("、");
+      const tech = l.results.some(function (r) { return r.detail && r.detail.includes("技术性失利"); });
       return "<li><b>第 " + l.level + " 级 " + escapeHtml(tierShort(l.name)) + "</b> · 模型" + brief +
-        (l.passed ? " → 打败 +1" : " → 未通过") + "</li>";
+        (l.passed ? " → 打败 +1" : " → 未通过" + (tech ? "（引擎异常）" : "")) + "</li>";
     }).join("") : "";
   }
 
@@ -940,6 +961,7 @@
     const who = parseWho($("redSel").value);
     if (!who) { alert("请选择红方模型引擎"); return; }
     thinkMs = Math.max(100, parseInt($("timeMs").value, 10) || 1000);
+    lastError = "";
     try { await post("/api/xiangqi/reset", {}); } catch (e) { /* ignore */ }
     session++;
     stopThinkTimer();
@@ -1006,6 +1028,7 @@
     cur.over = true;
     cur.winner = side === "r" ? "b" : "r";
     cur.reason = (side === "r" ? "红方" : "黑方") + "技术性失利：" + msg;
+    lastError = msg;
     render();
     const sid = session;
     setTimeout(function () { if (sid === session) onGameOver(); }, 500);
@@ -1069,7 +1092,8 @@
         passed: false,
       });
       assess.results = [];
-      finishAssessment("第 " + (assess.levelIdx + 1) + " 级" + (result === "draw" ? "打和" : "被击败") + "，停止");
+      finishAssessment("第 " + (assess.levelIdx + 1) + " 级" +
+        (result === "draw" ? "打和" : (lastError ? "引擎异常" : "被击败")) + "，停止");
       return;
     }
 
