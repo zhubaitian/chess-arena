@@ -1,5 +1,1 @@
-{
-  "model": "deepseek-v4-flash[1m]",
-  "author": "Claude Code",
-  "description": "中国象棋启发式 AI（C 版）：子力评估（过河兵、中路兵加分）+ 2 层 alpha-beta 迭代加深，带时间限制。"
-}
+{ "model": "deepseek-flash (Max)", "author": "", "description": "迭代加深 Alpha-Beta 搜索配合置换表、静态搜索、杀手/历史启发与子力位置评估。" }
